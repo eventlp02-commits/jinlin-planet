@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#dfe8dc" />
+    <title>金林星球 · 德庆金林水乡</title>
+    <link rel="stylesheet" href="./village/world.css" />
+    <link rel="stylesheet" href="./village/editor/editor.css" />
+    <link rel="icon" href="./village/seal.svg" type="image/svg+xml" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./village/vendor/three.module.min.js",
+          "three/addons/": "./village/vendor/"
+        }
+      }
+    </script>
+    <script>
+      if (location.protocol === 'file:' && !globalThis.jinlinArt) {
+        location.replace(new URL('../JinlinPlanet.html', location.href));
+      }
+    </script>
+  </head>
+  <body>
+    <main id="world" aria-label="金林水乡三维地图"></main>
+    <header class="mast">
+      <div class="identity">
+        <img src="./village/seal.svg" width="42" height="46" alt="" />
+        <div>
+          <h1>金林星球</h1>
+          <p>Jinlin Water Village</p>
+        </div>
+      </div>
+      <div class="ambience">
+        <div class="periods" role="group" aria-label="村落时段">
+          <button data-period="morning" aria-pressed="false">清晨</button><button data-period="day" aria-pressed="true">午后</button><button data-period="dusk" aria-pressed="false">黄昏</button><button data-period="night" aria-pressed="false">提灯夜游</button>
+        </div>
+        <button id="map-btn" title="金林水乡手绘导览小地图 (快捷键 M 切音效 / Tab 行囊)" aria-label="水乡小地图" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>
+        </button>
+        <button id="stamps-btn" title="水乡行囊：风物印章 / 乡里委托 / 存档 (快捷键 Tab)" aria-label="水乡行囊" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+          <span id="stamps-count">0/8</span>
+        </button>
+        <button id="photo" title="金林明信片拍照模式" aria-label="金林明信片拍照模式">
+          <svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-1.8h4.2L15.5 6h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+        </button>
+        <button id="sound" title="开启声音" aria-label="开启声音" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="off" d="m16.5 10 4 4m0-4-4 4"/></svg>
+        </button>
+      </div>
+    </header>
+    <aside class="location" aria-label="当前观察点">
+      <p class="region"><i></i>广东 · 德庆</p>
+      <h2 id="place">金林水乡</h2>
+      <p id="description">前塘后湖，古圳穿村。</p>
+    </aside>
+    <aside class="tools" aria-label="视角工具">
+      <button id="companions" title="伙伴正面特写" aria-label="伙伴正面特写">特写</button>
+      <button id="closer" title="拉近" aria-label="拉近">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14" /></svg>
+      </button>
+      <button id="farther" title="拉远" aria-label="拉远">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+      </button>
+      <button id="reset" title="回到初始视角" aria-label="回到初始视角">
+        <svg viewBox="0 0 24 24"><path d="M5 9a7.5 7.5 0 1 1-.2 5M5 4v5h5" /></svg>
+      </button>
+    </aside>
+    <div id="pad" aria-label="漫步方向">
+      <button data-movement="KeyW" aria-label="向前">↑</button
+      ><button data-movement="KeyA" aria-label="向左">←</button
+      ><button data-movement="KeyS" aria-label="向后">↓</button
+      ><button data-movement="KeyD" aria-label="向右">→</button><button data-movement="Space" aria-label="跳跃">跳</button>
+    </div>
+    <footer>
+      <nav id="places" aria-label="切换观察点">
+        <button data-view="village" aria-current="location">全村</button
+        ><button data-view="gate">村口</button><button data-view="hall">祠前</button
+        ><button data-view="pond">半月塘</button><button data-view="waterside">水巷</button><button data-view="canal">古圳</button
+        ><button data-view="lake">北秀湖</button><button data-view="wheel">水车</button
+        ><button data-view="fields">稻田</button><button data-view="tributary">引渠</button><button data-view="meadow">草坡</button><button data-view="alley">古巷</button>
+      </nav>
+      <button id="edit-enter-btn" type="button" title="进入地图编辑器 (快捷键 `)">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>
+        <span>编辑</span>
+      </button>
+      <button id="walk" aria-pressed="false" title="进入或离开街巷漫步">
+        <svg viewBox="0 0 24 24">
+          <circle cx="14" cy="4.2" r="1.8" />
+          <path d="m8 21 3-6-1-4 3-4 2.2 4 3.5 1.5M5.5 12.5 9 11l2.3-3m.5 6.5 3.6 3.2 1 3.3" /></svg
+        ><span>漫步</span>
+      </button>
+    </footer>
+    <div id="challenge-pill" hidden></div>
+    <div id="guide-pill" hidden>
+      <span id="guide-arrow" aria-hidden="true">▲</span>
+      <strong id="guide-name">水车树屋</strong>
+      <span id="guide-dist">0m</span>
+      <button id="guide-wind" type="button" title="唤起引路流萤微风 (快捷键 G)">流萤引路</button>
+      <button id="guide-clear" type="button" aria-label="取消指引">✕</button>
+    </div>
+    <div id="shiba-actions" aria-label="伙伴互动动作">
+      <button type="button" data-pet-act="wave_paw" title="快捷键 1"><em>1</em><span>摇尾作揖</span></button>
+      <button type="button" data-pet-act="sniff_dig" title="快捷键 2"><em>2</em><span>嗅探寻宝</span></button>
+      <button type="button" data-pet-act="happy_spin" title="快捷键 3"><em>3</em><span>开心转圈</span></button>
+      <button type="button" data-pet-act="belly_roll" title="快捷键 4"><em>4</em><span>打滚卖萌</span></button>
+      <button type="button" id="pet-switch-btn" title="切换伙伴：柴犬 / 哈士奇 / 三花猫 (快捷键 C)"><em>C</em><span>🐕 柴犬</span></button>
+    </div>
+    <p id="hint">拖动环绕 · 滚轮缩放</p>
+    <aside id="stamps-drawer" aria-label="水乡行囊" hidden>
+      <div class="drawer-head">
+        <div>
+          <h3>水乡行囊</h3>
+          <p id="stamps-sub">漫步拾取秘宝或完成委托，留住金林水乡记忆</p>
+        </div>
+        <button id="stamps-close" aria-label="关闭行囊">✕</button>
+      </div>
+      <div class="bag-tabs" role="tablist">
+        <button type="button" role="tab" data-bag-tab="stamps" aria-selected="true">风物印章</button>
+        <button type="button" role="tab" data-bag-tab="quests" aria-selected="false">乡里委托</button>
+        <button type="button" role="tab" data-bag-tab="save" aria-selected="false">存档与指引</button>
+      </div>
+      <div class="bag-panel" data-bag-panel="stamps">
+        <ul id="stamps-list"></ul>
+      </div>
+      <div class="bag-panel" data-bag-panel="quests" hidden>
+        <ul id="quests-list"></ul>
+      </div>
+      <div class="bag-panel" data-bag-panel="save" hidden>
+        <div id="save-slots"></div>
+        <div class="save-io">
+          <button id="save-export" type="button">导出存档 (.json)</button>
+          <button id="save-import" type="button">导入存档 (.json)</button>
+          <input id="save-file" type="file" accept=".json" hidden />
+        </div>
+        <div class="guide-card">
+          <strong>漫步操作指引</strong>
+          <p>· <b>WASD</b> 移动 · <b>Shift</b> 奔跑 · <b>Space</b> 跳跃 · <b>C</b> 切换伙伴</p>
+          <p>· <b>V</b> 切换左右肩视角 · <b>F</b> 叫声/环境互动 · 对着街坊按 <b>E</b> 对话/下一句 · <b>Esc</b> 退出</p>
+          <p>· <b>G</b> 流萤引路 · <b>Tab</b> 行囊 · <b>Ctrl+S</b> 快存</p>
+        </div>
+      </div>
+    </aside>
+    <div id="stamp-popup" aria-live="polite" hidden>
+      <div class="stamp-seal"><span id="stamp-seal-text">金林风物</span></div>
+      <div class="stamp-info">
+        <strong id="stamp-title"></strong>
+        <p id="stamp-desc"></p>
+      </div>
+    </div>
+    <div id="villager-bubble" role="status" aria-live="polite" hidden></div>
+    <div id="dog-bubble" hidden>汪汪！♡</div>
+    <aside id="minimap-drawer" aria-label="金林水乡手绘导览地图" hidden>
+      <div class="drawer-head">
+        <div>
+          <h3>金林水乡导览图</h3>
+          <p>点击任意地标快速前往 · 金星为待寻风物 · 蓝点为当前位置</p>
+        </div>
+        <button id="minimap-close" aria-label="关闭小地图">✕</button>
+      </div>
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="320" height="320"></canvas>
+      </div>
+      <div class="minimap-foot">
+        <button id="minimap-boat-btn" type="button" class="mini-btn accent">🚣 北秀湖泛舟</button>
+        <button id="minimap-fw-btn" type="button" class="mini-btn">🎆 半月塘放烟花</button>
+      </div>
+    </aside>
+    <div id="photo-bar" hidden>
+      <span class="photo-tip">拖动构图 · 一键摆拍</span>
+      <button type="button" class="photo-pose-btn" data-photo-pose="wave_paw">作揖</button>
+      <button type="button" class="photo-pose-btn" data-photo-pose="happy_spin">转圈</button>
+      <button type="button" class="photo-pose-btn" data-photo-pose="belly_roll">打滚</button>
+      <button id="photo-shutter" type="button">拍摄明信片</button>
+      <button id="photo-exit" type="button">退出</button>
+    </div>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <div id="loading" role="status"><i></i><span>正在展开村图…</span></div>
+    <noscript>请开启 JavaScript 并通过本地启动器打开金林星球。</noscript>
+    <script type="module" src="./village/main.js"></script>
+
+  </body>
+</html>
