@@ -1321,15 +1321,25 @@ export function createInteractions(
     showSubtitle(v, text);
     bubbleTimer = Math.max(4.0, estDur + 0.8);
     v.talkTimer = Math.max(v.talkTimer || 0, estDur + 0.4);
-    if (hasDedicated && sound?.enabled) {
-      sound.voice?.(prof, detectVoiceEmotion(text), slug, lIdx, (realDur) => {
-        if (activeVillager === v && fullLine === text) {
-          bubbleTimer = Math.max(4.0, realDur + 0.8);
-          v.talkTimer = Math.max(v.talkTimer || 0, realDur + 0.4);
-        }
-      });
+    if (hasDedicated) {
+      const triggerVoice = () => {
+        sound?.voice?.(prof, detectVoiceEmotion(text), slug, lIdx, (realDur) => {
+          if (activeVillager === v && fullLine === text) {
+            bubbleTimer = Math.max(4.0, realDur + 0.8);
+            v.talkTimer = Math.max(v.talkTimer || 0, realDur + 0.4);
+          }
+        });
+      };
+      if (sound?.enabled) {
+        triggerVoice();
+      } else {
+        sound?.ensureEnabled?.().then((on) => {
+          if (on && activeVillager === v && fullLine === text) triggerVoice();
+        });
+      }
     } else if (prof === 'spirit_fox' || prof === 'spirit_owl') {
-      sound?.voice?.(prof, 'greet', null, 0);
+      if (sound?.enabled) sound?.voice?.(prof, 'greet', null, 0);
+      else sound?.ensureEnabled?.().then((on) => { if (on) sound?.voice?.(prof, 'greet', null, 0); });
     }
   }
   function renderChoices(v) {

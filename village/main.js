@@ -247,8 +247,15 @@ async function start() {
       if (on) syncSoundButton(true);
     });
   }
+  // Unlock WebAudio automatically on the very first click, drag, tap, or keypress anywhere on the page!
+  const unlockOnce = (e) => {
+    if (e?.target?.closest?.('#sound')) return;
+    autoEnableSound();
+  };
+  window.addEventListener('pointerdown', unlockOnce, { once: true, capture: true });
+  window.addEventListener('keydown', unlockOnce, { once: true, capture: true });
   for (const b of placeButtons) b.onclick = () => { autoEnableSound(); sound?.uiClick?.('whoosh'); interactions?.closeDialogue?.(); explorer.select(b.dataset.view); };
-  for (const b of periodButtons) b.onclick = () => { sound?.uiClick?.('click'); selectPeriod(b.dataset.period); };
+  for (const b of periodButtons) b.onclick = () => { autoEnableSound(); sound?.uiClick?.('click'); selectPeriod(b.dataset.period); };
   walkButton.onclick = () => { autoEnableSound(); sound?.uiClick?.('zoom'); interactions?.closeDialogue?.(); explorer.toggleWalk(); };
   const toastEl = byId('toast');
   let toastTimer = 0;
@@ -999,6 +1006,7 @@ async function start() {
     } else if (e.code === 'KeyM' && !e.repeat) {
       soundButton?.click();
     } else if (e.code === 'KeyE' && explorer.state.walk && !e.repeat) {
+      autoEnableSound();
       interactions.interactNearby(explorer.state);
     } else if (e.code === 'Escape') {
       if (interactions.isDialogueOpen) {

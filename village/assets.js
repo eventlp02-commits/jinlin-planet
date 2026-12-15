@@ -23,10 +23,37 @@ async function checkedFetch(name) {
   return result;
 }
 
-async function geometryBuffer() {
+async function geometryBuffer(onChunk = null) {
   const embedded = globalThis.jinlinArt?.['geometry.gz'];
-  if (embedded instanceof ArrayBuffer) return embedded;
-  const bytes = await (await checkedFetch('geometry.gz')).arrayBuffer();
+  if (embedded instanceof ArrayBuffer) {
+    onChunk?.(1);
+    return embedded;
+  }
+  const resp = await checkedFetch('geometry.gz');
+  let bytes;
+  const total = Number(resp.headers.get('content-length') || 6319003);
+  if (resp.body?.getReader && onChunk) {
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      onChunk(Math.min(1, received / Math.max(1, total)));
+    }
+    const merged = new Uint8Array(received);
+    let off = 0;
+    for (const c of chunks) {
+      merged.set(c, off);
+      off += c.byteLength;
+    }
+    bytes = merged.buffer;
+  } else {
+    bytes = await resp.arrayBuffer();
+    onChunk?.(1);
+  }
   const signature = new Uint8Array(bytes, 0, 2);
   // Static servers may already have decoded this file via Content-Encoding.
   if (signature[0] !== 31 || signature[1] !== 139) return bytes;
@@ -475,21 +502,66 @@ export function decodeRefinedModel(bytes) {
 }
 
 export async function installAssets(scene, placements, onProgress = () => {}, editsDoc = null) {
-  const [info, buffer] = await Promise.all([
-    checkedFetch('models.json').then((r) => r.json()),
-    geometryBuffer(),
-  ]);
+  let geoFrac = 0,
+    refDone = 0;
+  const refTotal = Math.max(1, REFINED_MODELS.size);
+  const reportDownload = () => onProgress(Math.min(0.75, geoFrac * 0.45 + (refDone / refTotal) * 0.30));
   const refinedMap = new Map();
-  await Promise.all(
-    [...REFINED_MODELS].map(async (k) => {
-      try {
-        const data = await loadRefinedModel(k);
-        if (data) refinedMap.set(k, data);
-      } catch {}
+  const [info, buffer, pigResp] = await Promise.all([
+    checkedFetch('models.json').then((r) => r.json()),
+    geometryBuffer((f) => {
+      geoFrac = f;
+      reportDownload();
     }),
-  );
+    checkedFetch('pigments.webp'),
+    Promise.all(
+      [...REFINED_MODELS].map(async (k) => {
+        try {
+          const data = await loadRefinedModel(k);
+          if (data) refinedMap.set(k, data);
+        } catch {}
+        refDone += 1;
+        reportDownload();
+      }),
+    ),
+  ]);
   const night = { value: 0 };
-  const paint = await pigments(info.atlas, night);
+  const paint = await (async () => {
+    const image = await createImageBitmap(await pigResp.blob(), {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const { tile, count, columns } = info.atlas;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = tile;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const stride = tile * tile * 4;
+    const pixels = new Uint8Array(stride * count);
+    for (let i = 0; i < count; i++) {
+      ctx.drawImage(image, (i % columns) * tile, Math.floor(i / columns) * tile, tile, tile, 0, 0, tile, tile);
+      pixels.set(ctx.getImageData(0, 0, tile, tile).data, i * stride);
+    }
+    image.close();
+    const atlas = new THREE.DataArrayTexture(pixels, tile, tile, count);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.wrapS = atlas.wrapT = THREE.RepeatWrapping;
+    atlas.minFilter = THREE.LinearMipmapLinearFilter;
+    atlas.magFilter = THREE.LinearFilter;
+    atlas.generateMipmaps = true;
+    atlas.anisotropy = 4;
+    atlas.needsUpdate = true;
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.91,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
+    material.shadowSide = THREE.DoubleSide;
+    paintArchitecture(material, atlas, night);
+    return material;
+  })();
+  onProgress(0.80);
   let collision = createCollisionIndex();
   let facades = facadeLighting();
   let batches = new Map();

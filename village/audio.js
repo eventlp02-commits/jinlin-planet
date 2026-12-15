@@ -63,12 +63,12 @@ export function createSoundscape(camera, scene) {
       if (file === 'musician.m4a') musicianGain = g;
     });
   }
-  function playSfx(file, volume = 0.28, rate = 1.0, offset = 0, duration = null) {
+  function playSfx(file, volume = 0.28, rate = 1.0, offset = 0, duration = null, playWhenReady = false) {
     if (!audible || !ctx || ctx.state !== 'running') return false;
     const buf = sfxCache.get(file);
     if (!buf) {
-      loadSfx(file);
-      return false;
+      loadSfx(file, playWhenReady ? () => playSfx(file, volume, rate, offset, duration, false) : null);
+      return playWhenReady;
     }
     const src = ctx.createBufferSource();
     const g = gain(master, volume);
@@ -239,14 +239,24 @@ export function createSoundscape(camera, scene) {
     nextBird = nextEgret = clock() + 0.4;
     nextRooster = clock() + 3.5;
     nextDrop = nextBucket = nextInsect = clock();
-    for (const f of SFX_PRELOAD) loadSfx(f);
-    // Start real Abeto Messenger cozy acoustic BGM + lush ambient soundscapes + spatial musician!
-    startLoopBuffer('bgmusic.m4a', master, 0.14);
+    // Start real Abeto Messenger cozy acoustic BGM + lush ambient soundscapes first (avoid flooding slow networks!)
+    startLoopBuffer('bgmusic.m4a', master, 0.16);
     startLoopBuffer('amb-base.m4a', master, 0.11);
     startLoopBuffer('amb-forest.m4a', master, 0.085);
     startLoopBuffer('amb-waterfalls.m4a', wood, 0.22);
     const musicianSpot = fixedAt(-9.8, -53.2, 0.8, 7.5);
     startLoopBuffer('musician.m4a', musicianSpot, 0.30);
+    // Stagger SFX preloads in small batches so BGM and on-demand NPC voices load immediately
+    const prioritySfx = SFX_PRELOAD.filter((f) => /^(step_|jump-|click2|paper1|pet_shiba_bark)/.test(f));
+    const restSfx = SFX_PRELOAD.filter((f) => !prioritySfx.includes(f));
+    for (const f of prioritySfx) loadSfx(f);
+    let batchIdx = 0;
+    const loadNextBatch = () => {
+      if (!ctx || batchIdx >= restSfx.length) return;
+      for (let k = 0; k < 4 && batchIdx < restSfx.length; k++) loadSfx(restSfx[batchIdx++]);
+      if (batchIdx < restSfx.length) setTimeout(loadNextBatch, 750);
+    };
+    setTimeout(loadNextBatch, 1200);
     return true;
   }
   let userMutedManually = false;
@@ -701,11 +711,11 @@ export function createSoundscape(camera, scene) {
       return;
     }
     if (profileOrGender === 'spirit_fox') {
-      playSfx('sfx_spirit_fox.m4a', 0.48, between(0.97, 1.03));
+      playSfx('sfx_spirit_fox.m4a', 0.48, between(0.97, 1.03), 0, null, true);
       return;
     }
     if (profileOrGender === 'spirit_owl') {
-      playSfx('sfx_spirit_owl.m4a', 0.48, between(0.97, 1.03));
+      playSfx('sfx_spirit_owl.m4a', 0.48, between(0.97, 1.03), 0, null, true);
       return;
     }
   }
