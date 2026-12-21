@@ -1,5 +1,5 @@
-// Jinlin Planet Service Worker (boot 77ab6c6e43)
-const SHELL_CACHE = 'jinlin-boot-77ab6c6e43';
+// Jinlin Planet Service Worker (boot 61b5f018d8)
+const SHELL_CACHE = 'jinlin-boot-61b5f018d8';
 const MEDIA_CACHE = 'jinlin-media-v1';
 
 self.addEventListener('install', () => {
